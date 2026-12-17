@@ -2,6 +2,39 @@
 
 HushTab is a tab hibernator and task manager for Opera, Chrome, Edge, Brave, Vivaldi and other Chromium browsers (version 121 or later).
 
+<p align="center">
+  <img src="docs/screenshots/popup-dark.png" width="300" alt="HushTab popup: hibernated tab ring, system memory and CPU, heaviest tabs and quick actions">
+  &nbsp;
+  <img src="docs/screenshots/popup-light.png" width="300" alt="The same popup in the light theme">
+</p>
+
+## Screenshots
+
+**Task manager.** Every tab with its JS memory, estimated CPU, idle time and state. You can hibernate, wake or close tabs one at a time or in bulk, and duplicates are flagged.
+
+![Task manager, Tabs view](docs/screenshots/taskmanager.png)
+
+<table>
+  <tr>
+    <td width="50%"><b>Sites:</b> totals per site, with never-hibernate and mute-alerts rules.<br><img src="docs/screenshots/taskmanager-sites.png" alt="Task manager, Sites view"></td>
+    <td width="50%"><b>Activity:</b> every hibernation and alert, with the reason.<br><img src="docs/screenshots/taskmanager-activity.png" alt="Task manager, Activity view"></td>
+  </tr>
+</table>
+
+**Settings.** Idle time, smart hibernation, restore, alerts and per-site rules.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/settings.png" alt="Settings: hibernation"></td>
+    <td width="33%"><img src="docs/screenshots/settings-alerts.png" alt="Settings: alerts"></td>
+    <td width="33%"><img src="docs/screenshots/settings-sites.png" alt="Settings: site rules"></td>
+  </tr>
+</table>
+
+<sub>The sites in these screenshots are fictional demo pages. Run `npm run screenshots` to regenerate them.</sub>
+
+## Features
+
 - **Hibernates idle tabs** with `chrome.tabs.discard`. The page's process is freed, but the tab stays in the tab strip and reloads when you click it. The default idle limit is 24 hours, and you can set per-site rules ("never" or "after N minutes").
 - **Smart hibernation:**
   - When system memory goes above a threshold (default 85%), the least recently used tabs are hibernated, a few per check.

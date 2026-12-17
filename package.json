@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "node tests/e2e.mjs",
-    "package": "sh scripts/package.sh"
+    "package": "sh scripts/package.sh",
+    "screenshots": "node tests/screenshots.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^26.2.0"

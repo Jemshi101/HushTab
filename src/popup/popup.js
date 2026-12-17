@@ -1,5 +1,5 @@
 import { getSettings, saveSettings, hostOf, ruleFor, setSiteRule, clearSiteRules } from '../lib/settings.js';
-import { hibernateEligible, hibernateActive, hibernateMany, lastSamples, systemStats, openTaskManager, updateBadge, protection } from '../lib/engine.js';
+import { hibernateEligible, hibernateActive, hibernateMany, lastSamples, systemStats, openTaskManager, updateBadge, protection, isOwnPage } from '../lib/engine.js';
 import { getStats } from '../lib/log.js';
 import { mb, pct, el, minutesLabel } from '../lib/format.js';
 
@@ -11,7 +11,8 @@ const level = (v, warn, bad) => v >= bad ? 'bad' : v >= warn ? 'warn' : '';
 
 async function render() {
   settings = await getSettings();
-  const tabs = await chrome.tabs.query({});
+  const all = await chrome.tabs.query({});
+  const tabs = all.filter(t => !isOwnPage(t)); // HushTab's own pages aren't "your" tabs
   [current] = await chrome.tabs.query({ active: true, currentWindow: true });
 
   // status pill + pause button
@@ -50,7 +51,7 @@ async function render() {
   $('rule').querySelector('span').textContent = never ? 'Site kept' : 'Keep site';
   $('rule').title = host ? (never ? `Allow hibernating ${host} again` : `Never hibernate ${host}`) : 'Not available on this page';
   $('rule').disabled = !host;
-  $('hibThis').disabled = !current || current.discarded || tabs.filter(t => t.windowId === current.windowId).length < 2;
+  $('hibThis').disabled = !current || current.discarded || all.filter(t => t.windowId === current.windowId).length < 2;
   $('hibThis').title = 'Hibernate the tab you are viewing and switch to the previous one';
 
   // heaviest tabs: click to open, 💤 to hibernate
