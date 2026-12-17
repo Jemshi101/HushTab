@@ -30,9 +30,15 @@ const PAGES = {
 const srv = http.createServer((q, s) => { s.setHeader('content-type', 'text/html'); s.end(PAGES[q.url.split('?')[0]] || 'x'); }).listen(0);
 const base = `http://localhost:${srv.address().port}`;
 
+const CI = !!process.env.CI;
 const browser = await puppeteer.launch({
   executablePath: BIN, headless: true, pipe: true, ignoreDefaultArgs: ['--disable-extensions'],
-  args: ['--no-first-run', '--disable-extensions-except=' + EXT, '--load-extension=' + EXT],
+  dumpio: CI, // show the browser's own errors in CI logs
+  args: [
+    '--no-first-run', '--disable-extensions-except=' + EXT, '--load-extension=' + EXT,
+    // GitHub's Ubuntu runners block the user namespaces Chrome's sandbox needs
+    ...(CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+  ],
 });
 const swTarget = await browser.waitForTarget(t => t.type() === 'service_worker' && t.url().includes('background.js'));
 const extId = new URL(swTarget.url()).host;
