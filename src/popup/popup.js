@@ -58,7 +58,7 @@ async function render() {
   const byId = new Map(tabs.map(t => [t.id, t]));
   const top = Object.entries(samples)
     .filter(([id, s]) => s.heapMB != null && byId.has(+id) && !byId.get(+id).discarded)
-    .sort((a, b) => b[1].heapMB - a[1].heapMB).slice(0, 5);
+    .sort((a, b) => b[1].heapMB - a[1].heapMB).slice(0, 3);
   const max = top.length ? top[0][1].heapMB : 1;
   $('top').replaceChildren(...(top.length ? top.map(([id, s]) => {
     const t = byId.get(+id);
@@ -100,6 +100,7 @@ $('rule').onclick = e => busy(e.currentTarget, () => {
 $('pause').onclick = e => busy(e.currentTarget, () =>
   saveSettings({ pausedUntil: Date.now() < settings.pausedUntil ? 0 : Date.now() + 3600000 }));
 $('tm').onclick = () => openTaskManager().then(() => window.close());
+$('all').onclick = () => openTaskManager().then(() => window.close());
 $('opts').onclick = () => chrome.runtime.openOptionsPage();
 
 render();
