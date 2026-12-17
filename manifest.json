@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "HushTab – Tab Hibernator & Task Manager",
+  "short_name": "HushTab",
+  "version": "0.1.0",
+  "description": "Hibernates idle tabs without closing them to free RAM and CPU, warns about heavy pages, and shows a per-tab task manager.",
+  "minimum_chrome_version": "121",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": {
+    "default_title": "HushTab",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }
+  },
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "options_ui": { "page": "src/options/options.html", "open_in_tab": true },
+  "permissions": ["tabs", "alarms", "storage", "notifications", "scripting", "system.cpu", "system.memory"],
+  "host_permissions": ["<all_urls>"]
+}

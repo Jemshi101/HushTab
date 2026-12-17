@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HushTab – Task Manager</title>
+  <link rel="icon" href="../../icons/icon32.png">
+  <link rel="stylesheet" href="../lib/ui.css">
+  <link rel="stylesheet" href="taskmanager.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="../../icons/icon32.png" alt="">Task Manager</div>
+    <div class="sys">
+      <span>CPU <b id="cpu" class="num">–</b></span>
+      <span>Memory <b id="mem" class="num">–</b></span>
+      <span>Tabs <b id="count" class="num">–</b></span>
+      <span>Hibernated <b id="hib" class="num">–</b></span>
+    </div>
+    <div class="tools">
+      <input id="filter" type="search" placeholder="Filter tabs…">
+      <button id="hibAll">Hibernate background tabs</button>
+    </div>
+  </header>
+  <main>
+    <table>
+      <thead><tr>
+        <th data-k="title">Tab</th>
+        <th data-k="state">State</th>
+        <th data-k="idle" class="r">Idle</th>
+        <th data-k="heap" class="r" title="JavaScript heap of the page. Chromium reports it coarsely and may refresh it slowly, so real process memory is higher.">JS memory</th>
+        <th data-k="cpu" class="r" title="Share of time the page's main thread spent in long tasks (over 50 ms). An estimate of CPU use.">CPU (est.)</th>
+        <th data-k="storage" class="r" title="Disk space used by the site's storage (IndexedDB, Cache, etc.), shared by all tabs of the site.">Site storage</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <footer class="muted">
+    Measurements are estimates: browsers don't give extensions exact per-tab CPU and RAM.
+    Updates every 3 s while this window is visible. Click a column to sort.
+  </footer>
+  <script type="module" src="taskmanager.js"></script>
+</body>
+</html>

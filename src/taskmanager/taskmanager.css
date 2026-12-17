@@ -1,0 +1,24 @@
+body { display: flex; flex-direction: column; height: 100vh; }
+header { display: flex; align-items: center; gap: 18px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.sys { display: flex; gap: 14px; color: var(--muted); }
+.sys b { color: var(--text); }
+.tools { margin-left: auto; display: flex; gap: 8px; }
+input[type=search] { font: inherit; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); width: 200px; }
+main { flex: 1; overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; white-space: nowrap; }
+th[data-k=""], th:not([data-k]) { cursor: default; }
+th.sorted::after { content: " ▾"; } th.sorted.asc::after { content: " ▴"; }
+td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.r { text-align: right; }
+td.tab { max-width: 0; width: 45%; overflow: hidden; }
+.tab .row1 { display: flex; gap: 7px; align-items: center; }
+.tab img { width: 16px; height: 16px; flex: none; }
+.tab .title { overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tab .title:hover { text-decoration: underline; }
+.tab .host { font-size: 11px; color: var(--muted); padding-left: 23px; overflow: hidden; text-overflow: ellipsis; }
+tr.discarded td { color: var(--muted); }
+tr.discarded img { filter: grayscale(1); opacity: .6; }
+td.act { text-align: right; }
+td.act button { padding: 3px 8px; font-size: 12px; margin-left: 4px; }
+footer { padding: 6px 14px; border-top: 1px solid var(--line); font-size: 11px; }
