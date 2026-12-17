@@ -9,33 +9,37 @@
 <body>
   <header>
     <div class="brand"><img src="../../icons/icon32.png" alt="">HushTab</div>
-    <span id="status" class="pill">…</span>
+    <span id="status" class="chip">…</span>
   </header>
 
   <section class="stats">
     <div><b id="tabs" class="num">–</b><span>open tabs</span></div>
     <div><b id="hib" class="num">–</b><span>hibernated</span></div>
-    <div><b id="freed" class="num">–</b><span>freed (est.)</span></div>
-    <div><b id="sysmem" class="num">–</b><span id="sysmemsub">system memory</span></div>
-    <div><b id="syscpu" class="num">–</b><span>system CPU</span></div>
-    <div><b id="lifetime" class="num">–</b><span>hibernated ever</span></div>
+    <div><b id="freed" class="num">–</b><span>freed now</span></div>
+  </section>
+
+  <section class="meters">
+    <div class="meter"><div class="row"><span>System memory</span><b id="memv" class="num">–</b></div><div class="bar"><i id="memb"></i></div></div>
+    <div class="meter"><div class="row"><span>System CPU</span><b id="cpuv" class="num">–</b></div><div class="bar"><i id="cpub"></i></div></div>
+    <div id="today" class="muted today"></div>
   </section>
 
   <section>
-    <h2>Heaviest tabs <span class="muted">(JS memory)</span></h2>
+    <h2>Heaviest tabs</h2>
     <ol id="top"></ol>
   </section>
 
   <section class="actions">
     <button id="hibAll" class="primary">Hibernate background tabs</button>
     <button id="hibThis">Hibernate this tab</button>
-    <button id="allow">Never hibernate this site</button>
+    <button id="rule">Never hibernate this site</button>
     <button id="pause">Pause for 1 hour</button>
+    <button id="tm">Task manager</button>
   </section>
 
   <footer>
-    <button id="tm" class="link">Open task manager</button>
-    <button id="opts" class="link">Settings</button>
+    <button id="opts" class="ghost sm">Settings</button>
+    <span id="ver" class="muted"></span>
   </footer>
   <script type="module" src="popup.js"></script>
 </body>

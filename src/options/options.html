@@ -2,45 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HushTab – Settings</title>
   <link rel="icon" href="../../icons/icon32.png">
   <link rel="stylesheet" href="../lib/ui.css">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <main>
-    <div class="brand"><img src="../../icons/icon32.png" alt="">HushTab settings <span id="saved" class="pill good" hidden>Saved</span></div>
-
-    <h2>Hibernation</h2>
-    <label class="row">Hibernate tabs not used for
-      <span><input id="idleValue" type="number" min="1" step="1"> <select id="idleUnit"><option value="1">minutes</option><option value="60">hours</option><option value="1440">days</option></select></span>
-    </label>
-    <label class="row">Check every
-      <span><select id="checkIntervalMinutes"><option>1</option><option>2</option><option>5</option><option>10</option><option>15</option><option>30</option></select> minutes</span>
-    </label>
-    <label class="row">Never hibernate pinned tabs <input id="skipPinned" type="checkbox"></label>
-    <label class="row">Never hibernate tabs playing audio <input id="skipAudible" type="checkbox"></label>
-    <label class="row">Skip tabs with unsaved form input <input id="protectUnsavedForms" type="checkbox"></label>
-    <label class="col">Never hibernate these sites <small class="muted">One domain per line; subdomains are included.</small>
-      <textarea id="whitelist" rows="5" placeholder="mail.google.com&#10;localhost"></textarea>
-    </label>
-
-    <h2>Heavy tab alerts</h2>
-    <label class="row">Show alerts <input id="alertsEnabled" type="checkbox"></label>
-    <label class="row">Measure tabs in the background on each check <input id="backgroundMonitoring" type="checkbox"></label>
-    <label class="row">Alert when a tab's JS memory exceeds
-      <span><input id="memoryAlertMB" type="number" min="100" step="100"> MB</span></label>
-    <label class="row">Alert when a tab's estimated CPU exceeds
-      <span><input id="cpuAlertPercent" type="number" min="5" max="100" step="5"> %</span></label>
-    <label class="row">Don't repeat an alert for the same tab within
-      <span><input id="alertCooldownMinutes" type="number" min="5" step="5"> minutes</span></label>
-    <label class="col">Sites with alerts turned off
-      <textarea id="alertMuted" rows="3"></textarea>
-    </label>
-
-    <p class="muted note">Background measuring injects a tiny script into each open page on every check. It is the
-      only source of per-tab memory and CPU figures; turn it off to make HushTab use almost no resources between checks.</p>
-  </main>
+  <aside>
+    <div class="brand"><img src="../../icons/icon32.png" alt="">HushTab</div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div id="statline" class="muted"></div>
+      <button id="runNow" class="sm">Run a check now</button>
+    </div>
+  </aside>
+  <main id="main"></main>
+  <div id="toast" class="toast" role="status"></div>
   <script type="module" src="options.js"></script>
 </body>
 </html>

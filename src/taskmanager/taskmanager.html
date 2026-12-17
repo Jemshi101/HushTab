@@ -8,36 +8,36 @@
   <link rel="stylesheet" href="taskmanager.css">
 </head>
 <body>
-  <header>
+  <header class="top">
     <div class="brand"><img src="../../icons/icon32.png" alt="">Task Manager</div>
-    <div class="sys">
-      <span>CPU <b id="cpu" class="num">–</b></span>
-      <span>Memory <b id="mem" class="num">–</b></span>
-      <span>Tabs <b id="count" class="num">–</b></span>
-      <span>Hibernated <b id="hib" class="num">–</b></span>
-    </div>
-    <div class="tools">
-      <input id="filter" type="search" placeholder="Filter tabs…">
-      <button id="hibAll">Hibernate background tabs</button>
+    <div class="cards">
+      <div class="kpi"><span>System CPU</span><b id="cpu" class="num">–</b><div class="bar"><i id="cpub"></i></div></div>
+      <div class="kpi"><span>System memory</span><b id="mem" class="num">–</b><div class="bar"><i id="memb"></i></div></div>
+      <div class="kpi"><span>Tabs</span><b id="count" class="num">–</b><small id="countsub" class="muted"></small></div>
+      <div class="kpi"><span>Pages' JS memory</span><b id="heap" class="num">–</b><small class="muted">loaded tabs</small></div>
+      <div class="kpi"><span>Freed today</span><b id="freed" class="num">–</b><small id="freedsub" class="muted"></small></div>
     </div>
   </header>
-  <main>
-    <table>
-      <thead><tr>
-        <th data-k="title">Tab</th>
-        <th data-k="state">State</th>
-        <th data-k="idle" class="r">Idle</th>
-        <th data-k="heap" class="r" title="JavaScript heap of the page. Chromium reports it coarsely and may refresh it slowly, so real process memory is higher.">JS memory</th>
-        <th data-k="cpu" class="r" title="Share of time the page's main thread spent in long tasks (over 50 ms). An estimate of CPU use.">CPU (est.)</th>
-        <th data-k="storage" class="r" title="Disk space used by the site's storage (IndexedDB, Cache, etc.), shared by all tabs of the site.">Site storage</th>
-        <th></th>
-      </tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </main>
+
+  <div class="toolbar">
+    <div class="seg" id="views" role="tablist">
+      <button data-view="tabs" aria-pressed="true">Tabs</button>
+      <button data-view="sites" aria-pressed="false">Sites</button>
+      <button data-view="activity" aria-pressed="false">Activity</button>
+    </div>
+    <input id="filter" type="search" placeholder="Filter…" aria-label="Filter">
+    <span class="spacer"></span>
+    <span id="selinfo" class="muted"></span>
+    <button id="selHib" class="sm" hidden>Hibernate selected</button>
+    <button id="selClose" class="sm danger" hidden>Close selected</button>
+    <button id="dupes" class="sm" hidden></button>
+    <button id="hibAll" class="sm primary">Hibernate background tabs</button>
+  </div>
+
+  <main id="view"></main>
+
   <footer class="muted">
-    Measurements are estimates: browsers don't give extensions exact per-tab CPU and RAM.
-    Updates every 3 s while this window is visible. Click a column to sort.
+    JS memory and CPU are estimates; browsers don't give extensions exact per-tab numbers. Updates every 3 s while visible.
   </footer>
   <script type="module" src="taskmanager.js"></script>
 </body>

@@ -2,11 +2,22 @@
 
 HushTab is a tab hibernator and task manager for Opera, Chrome, Edge, Brave, Vivaldi and other Chromium browsers (version 121 or later).
 
-- **Hibernates idle tabs** with `chrome.tabs.discard`. The page's process is freed, but the tab stays in the tab strip and reloads when you click it. The default idle limit is 24 hours.
-- **Protects some tabs from hibernation:** the active tab, pinned tabs, tabs playing audio, whitelisted sites, and tabs with unsaved form input.
-- **Heavy-tab alerts:** a notification appears when a tab goes over a memory or CPU threshold (default 1 GB / 60 %). It has buttons to *Hibernate* the tab or *Stop alerts for this site*.
-- **Toolbar dashboard:** tab counts, hibernated count, estimated freed memory, system RAM and CPU, the heaviest tabs, and one-click actions.
-- **Task manager window:** a sortable, filterable list of tabs showing JS memory, estimated CPU, site storage and idle time, with Hibernate, Wake and Close buttons on each row.
+- **Hibernates idle tabs** with `chrome.tabs.discard`. The page's process is freed, but the tab stays in the tab strip and reloads when you click it. The default idle limit is 24 hours, and you can set per-site rules ("never" or "after N minutes").
+- **Smart hibernation:**
+  - When system memory goes above a threshold (default 85%), the least recently used tabs are hibernated, a few per check.
+  - Optionally, a limit on loaded tabs per window.
+- **Restores state:** the scroll position and form drafts are saved before hibernating and put back when the tab reloads. Passwords and card fields are never saved. Hibernated tabs get a 💤 in their title.
+- **Protected tabs:** the active tab, pinned tabs, tabs playing audio, local dev sites (optional), "never" sites, and tabs with unsaved input (or save the draft and hibernate anyway).
+- **Alerts:**
+  - A notification for heavy tabs (memory or CPU), with *Hibernate* and *Snooze 1 hour* buttons.
+  - A notification when system memory is low.
+  - Optional automatic hibernation of background tabs above a memory size, or with runaway CPU.
+  - A toolbar badge that shows the number of heavy or hibernated tabs.
+- **Task manager:** three views:
+  - **Tabs:** sparklines for memory and CPU, duplicate detection, multi-select hibernate/close.
+  - **Sites:** totals per site, with never-hibernate and mute-alerts toggles.
+  - **Activity:** a log of every hibernation and alert.
+- **Dashboard and settings:** a toolbar popup with system meters and quick actions, and a settings page with backup, import and reset.
 
 ## Install (unpacked)
 - **Chrome / Edge / Brave:** open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked* and select this folder.
@@ -15,7 +26,8 @@ HushTab is a tab hibernator and task manager for Opera, Chrome, Edge, Brave, Viv
 No build step is needed: the extension is plain ES modules with no dependencies.
 
 ## How it stays light
-- No content scripts and no tab-event listeners. The service worker wakes only on an alarm (every 5 min by default), on a notification click, or on a settings change.
+- No permanent content scripts and no tab-event listeners. The service worker wakes only on an alarm (every 5 min by default), on a notification click, or on a settings change.
+- The restore script is registered only for the URLs of tabs that have saved state, and is removed once that state is used.
 - Pages are measured only by a short on-demand `scripting.executeScript` call: on each background check (can be turned off in Settings), and every 3 s while the task manager is visible. At most 6 tabs are measured at a time.
 - The popup and task manager read browser APIs directly, without waking the service worker.
 
@@ -33,6 +45,9 @@ src/background.js          alarm tick, auto-hibernation, alerts, notification ac
 src/lib/settings.js        defaults + storage
 src/lib/engine.js          sampling, eligibility, hibernate, system stats
 src/lib/probe.js           function injected into pages to measure them
+src/lib/capture.js         saves scroll/form state and marks titles just before hibernating
+src/lib/log.js             activity log and totals
+src/content/restore.js     applies saved state when a hibernated tab reloads
 src/popup/                 toolbar dashboard
 src/taskmanager/           task manager window
 src/options/               settings page

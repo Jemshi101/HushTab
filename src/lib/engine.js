@@ -1,26 +1,39 @@
-import { matchesHost } from './settings.js';
+import { hostOf, ruleFor } from './settings.js';
 import { probe } from './probe.js';
+import { capture, unmark } from './capture.js';
+import { record } from './log.js';
 
-const MB = 1024 * 1024;
+export const MB = 1024 * 1024;
 const INJECTABLE = /^(https?|file):/;
 const OWN = chrome.runtime.getURL('');
-export const isOwnPage = tab => (tab.url || tab.pendingUrl || '').startsWith(OWN);
+const LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$|\.(localhost|local|test)$/;
+const RESTORE_ID = 'hushtab-restore';
 
+export const isOwnPage = tab => (tab.url || tab.pendingUrl || '').startsWith(OWN);
 export const canProbe = tab => !tab.discarded && INJECTABLE.test(tab.url || '');
+export const idleMs = tab => (tab.lastAccessed ? Date.now() - tab.lastAccessed : 0);
+const isLocal = url => LOCAL.test(hostOf(url));
+const sansHash = url => (url || '').split('#')[0];
+
+async function inject(tabId, func, args = []) {
+  try {
+    const [r] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+    return r ? r.result : null;
+  } catch { return null; }
+}
+
+// ---------------------------------------------------------------- sampling
 
 export async function probeTab(tabId, consumer) {
-  try {
-    const [r] = await chrome.scripting.executeScript({ target: { tabId }, func: probe, args: [consumer || null] });
-    const v = r && r.result;
-    if (!v) return null;
-    return {
-      heapMB: v.heap == null ? null : v.heap / MB,
-      cpu: v.cpu,
-      storageMB: v.storage == null ? null : v.storage / MB,
-      dirty: !!v.dirty,
-      t: Date.now(),
-    };
-  } catch { return null; }
+  const v = await inject(tabId, probe, [consumer || null]);
+  if (!v) return null;
+  return {
+    heapMB: v.heap == null ? null : v.heap / MB,
+    cpu: v.cpu,
+    storageMB: v.storage == null ? null : v.storage / MB,
+    dirty: !!v.dirty,
+    t: Date.now(),
+  };
 }
 
 // Probe tabs a few at a time so a large session doesn't spike the browser.
@@ -45,6 +58,8 @@ export async function lastSamples() {
   return samples || {};
 }
 
+// ---------------------------------------------------------------- rules
+
 // Why a tab may not be hibernated automatically; null when it may be.
 export function protection(tab, s) {
   if (tab.active) return 'active';
@@ -52,57 +67,160 @@ export function protection(tab, s) {
   if (tab.discarded) return 'hibernated';
   if (s.skipPinned && tab.pinned) return 'pinned';
   if (s.skipAudible && tab.audible) return 'playing audio';
-  if (matchesHost(tab.url, s.whitelist)) return 'whitelisted';
+  if (s.skipLocalhost && isLocal(tab.url)) return 'local dev site';
+  const r = ruleFor(tab.url, s.siteRules);
+  if (r && r.action === 'never') return 'site rule: never';
   return null;
 }
 
-export const idleMs = tab => (tab.lastAccessed ? Date.now() - tab.lastAccessed : 0);
+export function idleLimitMs(tab, s) {
+  const r = ruleFor(tab.url, s.siteRules);
+  return (r && r.action === 'after' ? r.minutes : s.idleMinutes) * 60000;
+}
 
-export async function hibernate(tab, { checkForms = false, heapMB = null } = {}) {
-  if (tab.discarded) return false;
-  if (checkForms && canProbe(tab)) {
-    const p = await probeTab(tab.id, null);
-    if (p && p.dirty) return false;
-    if (p && p.heapMB != null) heapMB = p.heapMB;
+// Picks tabs to hibernate on a background tick. Returns Map<tab, reason>.
+export function planHibernation(tabs, s, memUsedPct) {
+  const plan = new Map();
+  const free = tabs.filter(t => !protection(t, s));
+
+  for (const t of free) if (idleMs(t) >= idleLimitMs(t, s)) plan.set(t, 'idle');
+
+  if (s.maxLoadedTabs > 0) {
+    const byWin = new Map();
+    for (const t of tabs) if (!t.discarded && !isOwnPage(t)) byWin.set(t.windowId, [...(byWin.get(t.windowId) || []), t]);
+    for (const [win, loaded] of byWin) {
+      let excess = loaded.length - s.maxLoadedTabs - [...plan.keys()].filter(t => t.windowId === win).length;
+      const lru = free.filter(t => t.windowId === win && !plan.has(t)).sort((a, b) => a.lastAccessed - b.lastAccessed);
+      for (const t of lru) { if (excess-- <= 0) break; plan.set(t, 'tab limit'); }
+    }
+  }
+
+  if (s.pressureEnabled && memUsedPct >= s.pressurePercent) {
+    const minIdle = s.pressureMinIdleMinutes * 60000;
+    const lru = free.filter(t => !plan.has(t) && idleMs(t) >= minIdle).sort((a, b) => a.lastAccessed - b.lastAccessed);
+    for (const t of lru.slice(0, s.pressureBatch)) plan.set(t, 'memory pressure');
+  }
+  return plan;
+}
+
+// ---------------------------------------------------------------- hibernation
+
+async function hibernateOne(tab, s, heapMB, respectForms) {
+  if (tab.discarded || tab.active) return null;
+  let state = null, marked = false;
+  if (canProbe(tab)) {
+    const c = await inject(tab.id, capture, [{
+      wantState: s.restoreState,
+      mark: s.markTitles,
+      skipDirty: respectForms && s.unsavedForms === 'skip',
+    }]);
+    if (c) {
+      if (c.heap != null) heapMB = c.heap / MB;
+      if (c.dirty && respectForms && s.unsavedForms === 'skip') return null;
+      state = c.state;
+      marked = c.marked;
+    }
   }
   try {
     const d = await chrome.tabs.discard(tab.id);
-    if (!d) return false;
-    const { hibernated = {} } = await chrome.storage.session.get('hibernated');
-    hibernated[d.id] = { heapMB, at: Date.now() };
-    const { stats = { total: 0 } } = await chrome.storage.local.get('stats');
-    stats.total++;
-    await chrome.storage.session.set({ hibernated });
-    await chrome.storage.local.set({ stats });
-    return true;
-  } catch { return false; }
+    if (d) return { id: d.id, heapMB, state };
+  } catch { /* fall through */ }
+  if (marked) await inject(tab.id, unmark);
+  return null;
 }
 
-// Hibernate every eligible tab; idle-only unless `force`.
-export async function hibernateEligible(s, { force = false } = {}) {
-  const tabs = await chrome.tabs.query({});
-  const samples = await lastSamples();
-  const limit = s.idleMinutes * 60000;
-  let n = 0;
-  for (const tab of tabs) {
-    if (protection(tab, s)) continue;
-    if (!force && idleMs(tab) < limit) continue;
-    const ok = await hibernate(tab, { checkForms: s.protectUnsavedForms, heapMB: samples[tab.id]?.heapMB ?? null });
-    if (ok) n++;
+/**
+ * Hibernates tabs one by one, then saves state, stats and the activity log in one go.
+ * `entries` is an array of [tab, reason]. Returns the log events of tabs hibernated.
+ */
+export async function hibernateMany(entries, s, { respectForms = true } = {}) {
+  if (!entries.length) return [];
+  const [{ hibernated = {}, restore = {} }, samples] = await Promise.all([
+    chrome.storage.session.get(['hibernated', 'restore']), lastSamples(),
+  ]);
+  const events = [];
+  for (const [tab, reason] of entries) {
+    const r = await hibernateOne(tab, s, samples[tab.id]?.heapMB ?? null, respectForms);
+    if (!r) continue;
+    hibernated[r.id] = { heapMB: r.heapMB, at: Date.now(), reason };
+    if (r.state) restore[r.id] = { ...r.state, url: tab.url, at: Date.now() };
+    events.push({ t: Date.now(), kind: 'hibernate', reason, title: tab.title, host: hostOf(tab.url), heapMB: r.heapMB });
   }
-  return n;
+  if (events.length) {
+    await chrome.storage.session.set({ hibernated, restore });
+    await record(events);
+    await syncRestoreScript(restore);
+  }
+  return events;
+}
+
+export async function hibernateEligible(s, { force = false, reason = 'manual' } = {}) {
+  const tabs = await chrome.tabs.query({});
+  const list = tabs.filter(t => !protection(t, s) && (force || idleMs(t) >= idleLimitMs(t, s)));
+  return (await hibernateMany(list.map(t => [t, force ? reason : 'idle']), s)).length;
 }
 
 // Hibernate the tab the user is looking at: switch to the most recent other tab first.
-export async function hibernateActive(tab) {
+export async function hibernateActive(tab, s) {
   const others = (await chrome.tabs.query({ windowId: tab.windowId }))
     .filter(t => t.id !== tab.id)
     .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
   if (!others.length) return false;
   const next = others.find(t => !t.discarded) || others[0];
   await chrome.tabs.update(next.id, { active: true });
-  return hibernate({ ...tab, active: false });
+  return (await hibernateMany([[{ ...tab, active: false }, 'manual']], s, { respectForms: false })).length > 0;
 }
+
+// ---------------------------------------------------------------- restore
+
+// Keep a content script registered only for URLs that have saved state.
+export async function syncRestoreScript(restore) {
+  const matches = [...new Set(Object.values(restore).map(e => {
+    try {
+      const u = new URL(e.url);
+      return /^https?:$/.test(u.protocol) ? `${u.protocol}//${u.hostname}${u.pathname}*` : null;
+    } catch { return null; }
+  }).filter(Boolean))].slice(0, 500);
+  const [cur] = await chrome.scripting.getRegisteredContentScripts({ ids: [RESTORE_ID] });
+  try {
+    if (!matches.length) { if (cur) await chrome.scripting.unregisterContentScripts({ ids: [RESTORE_ID] }); return; }
+    const def = { id: RESTORE_ID, js: ['src/content/restore.js'], matches, runAt: 'document_idle', persistAcrossSessions: false };
+    await (cur ? chrome.scripting.updateContentScripts([def]) : chrome.scripting.registerContentScripts([def]));
+  } catch (e) { console.warn('HushTab: restore script', e); }
+}
+
+// Called by the restore content script; hands over (and forgets) the tab's state.
+export async function takeRestoreState(tab) {
+  if (!tab) return null;
+  const { restore = {} } = await chrome.storage.session.get('restore');
+  const e = restore[tab.id];
+  if (!e || sansHash(e.url) !== sansHash(tab.url)) return null;
+  delete restore[tab.id];
+  await chrome.storage.session.set({ restore });
+  await syncRestoreScript(restore);
+  return e;
+}
+
+// Drop saved state of tabs that were closed or woke up without using it.
+export async function pruneRestore(tabs) {
+  const { restore = {} } = await chrome.storage.session.get('restore');
+  const byId = new Map(tabs.map(t => [t.id, t]));
+  let changed = false;
+  for (const [id, e] of Object.entries(restore)) {
+    const t = byId.get(+id);
+    if (!t) { delete restore[id]; changed = true; continue; }
+    if (!t.discarded) {
+      if (!e.liveSince) { e.liveSince = Date.now(); changed = true; }
+      else if (Date.now() - e.liveSince > 120000) { delete restore[id]; changed = true; }
+    }
+  }
+  if (changed) {
+    await chrome.storage.session.set({ restore });
+    await syncRestoreScript(restore);
+  }
+}
+
+// ---------------------------------------------------------------- stats + ui helpers
 
 export async function freedEstimate(tabs) {
   const { hibernated = {} } = await chrome.storage.session.get('hibernated');
@@ -112,6 +230,11 @@ export async function freedEstimate(tabs) {
     if (h && h.heapMB != null) { mb += h.heapMB; known++; }
   }
   return { mb, known };
+}
+
+export async function memoryUsedPct() {
+  const m = await chrome.system.memory.getInfo();
+  return ((m.capacity - m.availableCapacity) / m.capacity) * 100;
 }
 
 export async function systemStats() {
@@ -132,6 +255,22 @@ export async function systemStats() {
   };
 }
 
+export const isHeavy = (smp, s) => !!smp && ((smp.heapMB ?? 0) >= s.memoryAlertMB || (smp.cpu ?? 0) >= s.cpuAlertPercent);
+
+export async function updateBadge(s, tabs, samples) {
+  let text = '', color = '#6b7084';
+  if (s.badge === 'hibernated') {
+    const n = tabs.filter(t => t.discarded).length;
+    text = n ? String(n) : '';
+  } else if (s.badge === 'alerts') {
+    const n = tabs.filter(t => !t.discarded && isHeavy(samples[t.id], s)).length;
+    text = n ? String(n) : '';
+    color = '#d92d20';
+  }
+  await chrome.action.setBadgeText({ text });
+  if (text) await chrome.action.setBadgeBackgroundColor({ color });
+}
+
 export async function openTaskManager() {
   const url = chrome.runtime.getURL('src/taskmanager/taskmanager.html');
   const [existing] = await chrome.tabs.query({ url });
@@ -139,5 +278,5 @@ export async function openTaskManager() {
     await chrome.windows.update(existing.windowId, { focused: true });
     return;
   }
-  await chrome.windows.create({ url, type: 'popup', width: 980, height: 640 });
+  await chrome.windows.create({ url, type: 'popup', width: 1120, height: 720 });
 }

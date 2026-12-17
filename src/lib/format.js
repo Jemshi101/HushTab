@@ -25,3 +25,9 @@ export function el(tag, props = {}, ...kids) {
   for (const k of kids.flat()) if (k != null) n.append(k);
   return n;
 }
+export function minutesLabel(m) {
+  if (m < 60) return m + ' min';
+  if (m < 1440) return (m / 60) + (m === 60 ? ' hour' : ' hours');
+  if (m % 10080 === 0) return (m / 10080) + (m === 10080 ? ' week' : ' weeks');
+  return (m / 1440) + (m === 1440 ? ' day' : ' days');
+}
