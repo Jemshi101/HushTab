@@ -23,7 +23,9 @@ section > header p { margin: 3px 0 0; color: var(--muted); }
 .item .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .item .ctl { display: flex; align-items: center; gap: 8px; flex: none; }
 .item.stack { flex-direction: column; align-items: stretch; gap: 10px; }
-.val { min-width: 64px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.range { display: flex; align-items: center; gap: 10px; }
+.range .lim { font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.val { min-width: 64px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--accent-soft); color: var(--accent); border-radius: 7px; padding: 3px 8px; }
 
 .presets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .presets button { padding: 4px 10px; font-size: 12px; border-radius: 99px; }

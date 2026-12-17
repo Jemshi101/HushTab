@@ -13,6 +13,11 @@ export const isOwnPage = tab => (tab.url || tab.pendingUrl || '').startsWith(OWN
 export const canProbe = tab => !tab.discarded && INJECTABLE.test(tab.url || '');
 export const idleMs = tab => (tab.lastAccessed ? Date.now() - tab.lastAccessed : 0);
 const isLocal = url => LOCAL.test(hostOf(url));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Serialises read-modify-write of shared state across the service worker, popup and
+// task manager (they share an origin, so Web Locks covers all of them).
+export const withState = fn => navigator.locks.request('hushtab-state', fn);
 const sansHash = url => (url || '').split('#')[0];
 
 async function inject(tabId, func, args = []) {
@@ -30,6 +35,7 @@ export async function probeTab(tabId, consumer) {
   return {
     heapMB: v.heap == null ? null : v.heap / MB,
     cpu: v.cpu,
+    cpuMode: v.cpuMode || null,
     storageMB: v.storage == null ? null : v.storage / MB,
     dirty: !!v.dirty,
     t: Date.now(),
@@ -121,6 +127,15 @@ async function hibernateOne(tab, s, heapMB, respectForms) {
       marked = c.marked;
     }
   }
+  if (marked) {
+    // The new title reaches the browser asynchronously; give it a moment so the
+    // hibernated tab keeps the 💤 marker.
+    for (let i = 0; i < 10; i++) {
+      const cur = await chrome.tabs.get(tab.id).catch(() => null);
+      if (!cur || (cur.title || '').startsWith('\u{1F4A4}')) break;
+      await sleep(30);
+    }
+  }
   try {
     const d = await chrome.tabs.discard(tab.id);
     if (d) return { id: d.id, heapMB, state };
@@ -135,22 +150,24 @@ async function hibernateOne(tab, s, heapMB, respectForms) {
  */
 export async function hibernateMany(entries, s, { respectForms = true } = {}) {
   if (!entries.length) return [];
-  const [{ hibernated = {}, restore = {} }, samples] = await Promise.all([
-    chrome.storage.session.get(['hibernated', 'restore']), lastSamples(),
-  ]);
-  const events = [];
+  const samples = await lastSamples();
+  const done = [];
   for (const [tab, reason] of entries) {
     const r = await hibernateOne(tab, s, samples[tab.id]?.heapMB ?? null, respectForms);
-    if (!r) continue;
-    hibernated[r.id] = { heapMB: r.heapMB, at: Date.now(), reason };
-    if (r.state) restore[r.id] = { ...r.state, url: tab.url, at: Date.now() };
-    events.push({ t: Date.now(), kind: 'hibernate', reason, title: tab.title, host: hostOf(tab.url), heapMB: r.heapMB });
+    if (r) done.push({ r, tab, reason });
   }
-  if (events.length) {
+  if (!done.length) return [];
+  const events = done.map(({ r, tab, reason }) => ({ t: Date.now(), kind: 'hibernate', reason, title: tab.title, host: hostOf(tab.url), heapMB: r.heapMB }));
+  await withState(async () => {
+    const { hibernated = {}, restore = {} } = await chrome.storage.session.get(['hibernated', 'restore']);
+    for (const { r, tab, reason } of done) {
+      hibernated[r.id] = { heapMB: r.heapMB, at: Date.now(), reason };
+      if (r.state) restore[r.id] = { ...r.state, url: tab.url, at: Date.now() };
+    }
     await chrome.storage.session.set({ hibernated, restore });
-    await record(events);
-    await syncRestoreScript(restore);
-  }
+    if (done.some(d => d.r.state)) await syncRestoreScript(restore);
+  });
+  await record(events);
   return events;
 }
 
@@ -192,17 +209,23 @@ export async function syncRestoreScript(restore) {
 // Called by the restore content script; hands over (and forgets) the tab's state.
 export async function takeRestoreState(tab) {
   if (!tab) return null;
-  const { restore = {} } = await chrome.storage.session.get('restore');
-  const e = restore[tab.id];
-  if (!e || sansHash(e.url) !== sansHash(tab.url)) return null;
-  delete restore[tab.id];
-  await chrome.storage.session.set({ restore });
-  await syncRestoreScript(restore);
-  return e;
+  return withState(async () => {
+    const { restore = {} } = await chrome.storage.session.get('restore');
+    const e = restore[tab.id];
+    if (!e || sansHash(e.url) !== sansHash(tab.url)) return null;
+    delete restore[tab.id];
+    await chrome.storage.session.set({ restore });
+    await syncRestoreScript(restore);
+    return e;
+  });
 }
 
 // Drop saved state of tabs that were closed or woke up without using it.
-export async function pruneRestore(tabs) {
+export function pruneRestore(tabs) {
+  return withState(() => pruneRestoreLocked(tabs));
+}
+
+async function pruneRestoreLocked(tabs) {
   const { restore = {} } = await chrome.storage.session.get('restore');
   const byId = new Map(tabs.map(t => [t.id, t]));
   let changed = false;

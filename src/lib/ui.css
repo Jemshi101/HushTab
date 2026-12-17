@@ -55,8 +55,24 @@ textarea { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .seg button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .seg button:hover:not([aria-pressed=true]) { color: var(--text); }
 
-/* range */
-input[type=range] { accent-color: var(--accent); width: 180px; }
+/* range: fully custom so it renders the same on every OS (native ones vanish on Windows/Opera) */
+input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 200px; height: 22px; margin: 0;
+  background: transparent; cursor: pointer; --p: 50%;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 99px;
+  background: linear-gradient(to right, var(--accent) 0 var(--p), var(--line-strong) var(--p) 100%);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .1s;
+}
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.1); }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-soft), 0 1px 3px rgba(0, 0, 0, .35); }
+input[type=range]:disabled { cursor: default; }
 
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 550; background: var(--panel); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .chip.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }

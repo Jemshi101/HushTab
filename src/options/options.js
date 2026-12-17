@@ -36,7 +36,7 @@ const SECTIONS = [
   ] },
   { id: 'restore', icon: 'restore', title: 'Restore', desc: 'Make waking a tab feel like it never left.', items: [
     { key: 'restoreState', type: 'toggle', label: 'Restore scroll position and form drafts', hint: 'Saved just before hibernating, applied once when the tab reloads. Passwords and card numbers are never saved.' },
-    { key: 'markTitles', type: 'toggle', label: 'Mark hibernated tabs with 💤', hint: 'Adds 💤 to the tab title so you can spot hibernated tabs.' },
+    { key: 'markTitles', type: 'toggle', label: 'Mark hibernated tabs with 💤', hint: 'Adds 💤 to the tab title so you can spot hibernated tabs. Opera puts the original title back, so this has no effect there.' },
   ] },
   { id: 'alerts', icon: 'bell', title: 'Alerts', desc: 'Catch pages that use too much memory or CPU.', items: [
     { key: 'backgroundMonitoring', type: 'toggle', label: 'Measure tabs on each check', hint: 'Needed for alerts and automatic actions. Off = almost zero background cost.' },
@@ -92,11 +92,15 @@ function range(item) {
   const out = el('span', { class: 'val' });
   const input = el('input', { type: 'range', min: item.min, max: item.max, step: item.step, 'aria-label': item.label });
   input.value = S[item.key];
-  const show = () => { out.textContent = item.fmt(Number(input.value)); };
+  const show = () => {
+    const v = Number(input.value);
+    out.textContent = item.fmt(v);
+    input.style.setProperty('--p', ((v - item.min) / (item.max - item.min)) * 100 + '%');
+  };
   input.addEventListener('input', show);
   input.addEventListener('change', () => set({ [item.key]: Number(input.value) }));
   show();
-  return [input, out];
+  return el('div', { class: 'range' }, el('span', { class: 'lim', text: item.fmt(item.min) }), input, el('span', { class: 'lim', text: item.fmt(item.max) }), out);
 }
 
 function duration(item) {

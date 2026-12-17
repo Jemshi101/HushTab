@@ -33,7 +33,11 @@ No build step is needed: the extension is plain ES modules with no dependencies.
 
 ## Limitations
 - **Memory** is the page's JavaScript heap (`performance.memory`). Chromium reports it in coarse steps and may refresh it slowly. The real process memory, which includes DOM, images and GPU, is higher.
-- **CPU** is estimated from main-thread long tasks (over 50 ms). Exact per-tab CPU and RAM need the `chrome.processes` API, which only Chrome Dev/Canary provides.
+- **CPU** is estimated from inside the page:
+  - **Visible tabs:** the share of visible time spent in long tasks (over 50 ms).
+  - **Background tabs:** browsers don't report long tasks there, so HushTab takes a quick responsiveness sample (at most 120 ms), shown with "≈". This catches pages stuck in busy message or network loops. Work done in web workers can't be seen.
+  - Exact per-tab CPU and RAM would need the `chrome.processes` API, which Opera and stable Chrome don't offer.
+- **Opera:** Opera puts the original title back on hibernated tabs, so the 💤 marker only works in Chrome, Edge and Brave. Opera also gives a tab a new internal ID when it's hibernated; HushTab handles this.
 - **Disk** shows each site's storage usage (`navigator.storage.estimate`), not disk I/O.
 - Internal pages (`chrome://`, `opera://`, store pages) can't be measured. They can still be hibernated.
 - A hibernated tab reloads when opened, so scroll position and page state can be lost.
@@ -53,5 +57,16 @@ src/taskmanager/           task manager window
 src/options/               settings page
 ```
 
+## Testing
+`tests/e2e.mjs` loads the extension into a real browser. It checks hibernation, protections, state restore, smart hibernation and alerts.
+```
+npm install
+BROWSER_BIN="/Applications/Opera.app/Contents/MacOS/Opera" npm test
+BROWSER_BIN="/path/to/Google Chrome for Testing" npm test
+```
+Branded Google Chrome 137 and later ignores `--load-extension`; use Chrome for Testing, Chromium or Opera instead. CI runs the same test on Chrome for Testing for every push and pull request.
+
 ## Packaging
 `./scripts/package.sh` builds `dist/HushTab-<version>.zip`. Upload that zip to the Opera add-ons store, the Chrome Web Store or Edge Add-ons.
+
+To release, bump `version` in `manifest.json`, then push a matching tag (`v0.2.1`). The Release workflow builds the zip and attaches it to the GitHub release.

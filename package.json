@@ -1,0 +1,14 @@
+{
+  "name": "hushtab",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Tab hibernator and task manager for Chromium browsers",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/e2e.mjs",
+    "package": "sh scripts/package.sh"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.2.0"
+  }
+}

@@ -6,6 +6,11 @@ export function mb(v) {
 export function pct(v) {
   return v == null ? '—' : (v < 10 ? v.toFixed(1) : Math.round(v)) + '%';
 }
+// CPU of a tab: '≈' marks a quick sample taken while the tab was in the background.
+export function cpuText(smp) {
+  if (!smp || smp.cpu == null) return '—';
+  return (smp.cpuMode === 'sample' ? '≈' : '') + pct(smp.cpu);
+}
 export function duration(ms) {
   if (!ms || ms < 60000) return 'now';
   const m = Math.floor(ms / 60000);

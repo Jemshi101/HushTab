@@ -1,7 +1,7 @@
 import { getSettings, hostOf, ruleFor, setSiteRule, clearSiteRules, setMuted, matchesHost } from '../lib/settings.js';
 import { sampleTabs, protection, idleMs, hibernateMany, hibernateEligible, systemStats, isOwnPage, updateBadge } from '../lib/engine.js';
 import { getStats, getLog } from '../lib/log.js';
-import { mb, pct, duration, el } from '../lib/format.js';
+import { mb, pct, cpuText, duration, el } from '../lib/format.js';
 
 const $ = id => document.getElementById(id);
 const REFRESH_MS = 3000, HISTORY = 40;
@@ -172,7 +172,7 @@ function renderTabs() {
         el('td', { title: why || '' }, el('span', { class: 'chip ' + tone, text: state })),
         el('td', { class: 'r num', text: t.active ? '—' : duration(idleMs(t)) }),
         el('td', { class: 'r' }, metric(mb(s.heapMB), memLevel(s.heapMB), h?.mem)),
-        el('td', { class: 'r' }, metric(pct(s.cpu), cpuLevel(s.cpu), h?.cpu)),
+        el('td', { class: 'r', title: s.cpuMode === 'sample' ? 'Background tab: quick sample of how busy the page is right now' : '' }, metric(cpuText(s), cpuLevel(s.cpu), h?.cpu)),
         el('td', { class: 'r num', text: mb(s.storageMB) }),
         el('td', { class: 'act' },
           t.discarded

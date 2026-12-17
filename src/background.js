@@ -33,8 +33,9 @@ async function tick() {
     await hibernateMany([...auto, ...plan], s);
 
     if (s.pressureAlerts && memPct >= s.pressurePercent) await pressureAlert(memPct, s, paused);
-    await pruneRestore(tabs);
+    // Re-read tabs: some browsers (Opera) give a tab a new id when it is discarded.
     const fresh = await chrome.tabs.query({});
+    await pruneRestore(fresh);
     await updateBadge(s, fresh, samples);
   } catch (e) {
     console.error('HushTab tick failed', e);

@@ -7,40 +7,47 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <div class="brand"><img src="../../icons/icon32.png" alt="">HushTab</div>
-    <span id="status" class="chip">…</span>
-  </header>
+  <div class="shell">
+    <header>
+      <div class="brand"><img src="../../icons/icon32.png" alt="">HushTab</div>
+      <span id="status" class="status"><i></i><span>…</span></span>
+    </header>
 
-  <section class="stats">
-    <div><b id="tabs" class="num">–</b><span>open tabs</span></div>
-    <div><b id="hib" class="num">–</b><span>hibernated</span></div>
-    <div><b id="freed" class="num">–</b><span>freed now</span></div>
-  </section>
+    <section class="hero">
+      <div class="ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="50"></circle>
+          <circle id="arc" class="arc" cx="60" cy="60" r="50"></circle>
+        </svg>
+        <div class="ring-label"><b id="hib" class="num">–</b><span>hibernated</span></div>
+      </div>
+      <div class="facts">
+        <div class="fact"><span>Open tabs</span><b id="tabs" class="num">–</b></div>
+        <div class="fact"><span>Loaded now</span><b id="loaded" class="num">–</b></div>
+        <div class="fact"><span>Freed today</span><b id="freed" class="num">–</b></div>
+      </div>
+      <div class="meters">
+        <div class="meter"><span>Memory</span><div class="bar"><i id="memb"></i></div><b id="memv" class="num">–</b></div>
+        <div class="meter"><span>CPU</span><div class="bar"><i id="cpub"></i></div><b id="cpuv" class="num">–</b></div>
+      </div>
+    </section>
 
-  <section class="meters">
-    <div class="meter"><div class="row"><span>System memory</span><b id="memv" class="num">–</b></div><div class="bar"><i id="memb"></i></div></div>
-    <div class="meter"><div class="row"><span>System CPU</span><b id="cpuv" class="num">–</b></div><div class="bar"><i id="cpub"></i></div></div>
-    <div id="today" class="muted today"></div>
-  </section>
+    <section class="list">
+      <div class="list-head"><span>Heaviest tabs</span><span class="muted">JS memory</span></div>
+      <ul id="top"></ul>
+    </section>
 
-  <section>
-    <h2>Heaviest tabs</h2>
-    <ol id="top"></ol>
-  </section>
-
-  <section class="actions">
-    <button id="hibAll" class="primary">Hibernate background tabs</button>
-    <button id="hibThis">Hibernate this tab</button>
-    <button id="rule">Never hibernate this site</button>
-    <button id="pause">Pause for 1 hour</button>
-    <button id="tm">Task manager</button>
-  </section>
-
-  <footer>
-    <button id="opts" class="ghost sm">Settings</button>
-    <span id="ver" class="muted"></span>
-  </footer>
+    <section class="actions">
+      <button id="hibAll" class="primary big">Hibernate background tabs</button>
+      <div class="quick">
+        <button id="hibThis"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>This tab</span></button>
+        <button id="rule"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Keep site</span></button>
+        <button id="pause"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M9 5v14 M15 5v14"/></svg><span>Pause 1h</span></button>
+        <button id="tm"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z M3 9h18 M9 21V9"/></svg><span>Tasks</span></button>
+        <button id="opts"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
+      </div>
+    </section>
+  </div>
   <script type="module" src="popup.js"></script>
 </body>
 </html>

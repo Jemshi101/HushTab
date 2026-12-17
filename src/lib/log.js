@@ -4,6 +4,10 @@ const today = () => new Date().toLocaleDateString('en-CA');
 // Appends hibernation/alert events and updates totals in one storage write.
 export async function record(events) {
   if (!events.length) return;
+  await navigator.locks.request('hushtab-log', () => recordLocked(events));
+}
+
+async function recordLocked(events) {
   const { log = [], stats: old } = await chrome.storage.local.get(['log', 'stats']);
   const stats = { total: 0, savedMB: 0, byReason: {}, day: today(), todayCount: 0, todaySavedMB: 0, ...old };
   if (stats.day !== today()) Object.assign(stats, { day: today(), todayCount: 0, todaySavedMB: 0 });
