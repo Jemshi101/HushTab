@@ -6,7 +6,10 @@ addEventListener('load', () => import('./popup.js'), { once: true });
 
 (() => {
   let s;
+  const t0 = performance.now();
+  // timing for Settings → Popup speed: when this script ran and how long the read took
   try { s = JSON.parse(localStorage.getItem('hushtab:popup')); } catch { return; }
+  finally { window.__hushtabSnap = { at: t0, readMs: performance.now() - t0 }; }
   if (!s) return;
   const $ = id => document.getElementById(id);
   const txt = (id, v) => { if (v != null) $(id).textContent = v; };

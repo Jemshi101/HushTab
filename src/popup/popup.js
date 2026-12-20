@@ -154,10 +154,18 @@ $('opts').onclick = () => chrome.runtime.openOptionsPage();
 // Timing of this open, shown under Settings → Data & about to tell a slow browser
 // apart from a slow popup.
 const ready = refresh().then(() => {
-  const nav = performance.getEntriesByType('navigation')[0];
+  const nav = performance.getEntriesByType('navigation')[0] || {};
+  const snap = window.__hushtabSnap || {};
+  const r = Math.round;
   try {
     localStorage.setItem('hushtab:popupTiming', JSON.stringify({
-      at: Date.now(), shownMs: Math.round(nav?.loadEventEnd || 0), liveMs: Math.round(performance.now()),
+      at: Date.now(), shownMs: r(nav.loadEventEnd || 0), liveMs: r(performance.now()),
+      steps: {
+        page: r(nav.responseEnd || 0),           // popup.html received
+        script: r(snap.at || 0),                  // snapshot.js started (after the stylesheets)
+        read: r(snap.readMs || 0),                // reading the saved numbers
+        parsed: r(nav.domContentLoadedEventEnd || 0),
+      },
     }));
   } catch {}
 });
