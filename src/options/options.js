@@ -222,6 +222,7 @@ function renderData() {
             a.click(); URL.revokeObjectURL(a.href);
           } }),
           el('button', { text: 'Import', onclick: () => file.click() }), file)),
+      popupSpeed(),
       el('div', { class: 'item' },
         el('div', { class: 'text' }, el('div', { class: 'label', text: 'Reset' }), el('div', { class: 'hint', text: 'Restore every setting to its default. Site rules are cleared too.' })),
         el('div', { class: 'ctl' }, el('button', { class: 'danger', text: 'Reset to defaults', onclick: async () => {
@@ -235,6 +236,20 @@ function renderData() {
         el('div', { class: 'ctl' }, el('a', { class: 'btn', href: 'https://github.com/Jemshi101/HushTab', target: '_blank', rel: 'noopener', text: 'GitHub', style: 'text-decoration:none' }))));
   });
   return wrap;
+}
+
+// How long the popup took the last time it opened, measured from when the browser
+// started loading it. Seconds to appear with small numbers here means the delay is in
+// the browser, before HushTab's page starts.
+function popupSpeed() {
+  let t = null;
+  try { t = JSON.parse(localStorage.getItem('hushtab:popupTiming')); } catch {}
+  const text = t
+    ? `Last opened ${new Date(t.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}: on screen after ${t.shownMs} ms, live data after ${t.liveMs} ms.`
+    : 'Open the popup once to measure it.';
+  return el('div', { class: 'item' },
+    el('div', { class: 'text' }, el('div', { class: 'label', text: 'Popup speed' }),
+      el('div', { class: 'hint', text: text + ' Times start when the browser begins loading the popup; any wait before that is the browser\'s own.' })));
 }
 
 // ---------------------------------------------------------------- page

@@ -1,6 +1,9 @@
-// Runs before the module script so the popup paints at once with the last known
-// numbers; popup.js then fills in live data. localStorage is synchronous, which is
-// the point: no extension API call stands between the click and the first frame.
+// The browser shows a popup only after its page has fully loaded, so this page loads as
+// little as possible: this script paints the last known numbers from localStorage
+// (synchronous, no extension API call), and the rest of the popup (popup.js and its
+// modules) is fetched only after the load event, when the popup is already on screen.
+addEventListener('load', () => import('./popup.js'), { once: true });
+
 (() => {
   let s;
   try { s = JSON.parse(localStorage.getItem('hushtab:popup')); } catch { return; }

@@ -4,7 +4,8 @@ import { getStats } from '../lib/log.js';
 import { mb, pct, el, minutesLabel } from '../lib/format.js';
 
 // Loading order, fastest first, so the popup never waits on the slow parts:
-//   0. snapshot.js has already painted the last known numbers (synchronous).
+//   0. snapshot.js has already painted the last known numbers and loaded this module
+//      after the load event, so nothing here delays the popup appearing.
 //   1. settings + the current tab: status chip and quick actions become usable.
 //   2. the full tab list (large with many tabs): counts, heaviest tabs, main button.
 //   3. system CPU, which needs two readings 400 ms apart.
@@ -96,7 +97,7 @@ async function renderTabs() {
     const z = el('button', { class: 'z', text: '💤', title: t.active ? 'This is the tab you are viewing' : 'Hibernate this tab', disabled: t.active,
       onclick: async e => { e.stopPropagation(); await hibernateMany([[t, 'manual']], settings, { respectForms: false }); refresh(); } });
     return el('li', { class: 'row', title: t.url, onclick: async () => { await chrome.tabs.update(t.id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); window.close(); } },
-      el('img', { src: t.favIconUrl || '../../icons/icon16.png', alt: '' }),
+      el('img', { loading: 'lazy', alt: '', src: t.favIconUrl || '../../icons/icon16.png' }), // lazy before src
       el('span', { class: 't' }, el('span', { class: 'name', text: t.title || t.url }),
         el('span', { class: 'mini' }, el('i', { class: r.cls, style: `width:${width(r)}%` }))),
       el('span', { class: 'v ' + r.cls, text: mb(r.heapMB) }),
@@ -150,5 +151,14 @@ $('tm').onclick = () => openTaskManager().then(() => window.close());
 $('all').onclick = () => openTaskManager().then(() => window.close());
 $('opts').onclick = () => chrome.runtime.openOptionsPage();
 
-const ready = refresh();
+// Timing of this open, shown under Settings → Data & about to tell a slow browser
+// apart from a slow popup.
+const ready = refresh().then(() => {
+  const nav = performance.getEntriesByType('navigation')[0];
+  try {
+    localStorage.setItem('hushtab:popupTiming', JSON.stringify({
+      at: Date.now(), shownMs: Math.round(nav?.loadEventEnd || 0), liveMs: Math.round(performance.now()),
+    }));
+  } catch {}
+});
 ready.then(() => nextFrame()).then(() => renderSystem());
