@@ -8,6 +8,7 @@ export const DEFAULTS = Object.freeze({
   unsavedForms: 'skip',        // 'skip' = leave the tab loaded, 'save' = save drafts and hibernate
   siteRules: [],               // [{ host, action: 'never' | 'after', minutes }]
   pausedUntil: 0,
+  keepReady: true,             // keep the background process running so the popup opens at once
 
   // Smart hibernation
   pressureEnabled: true,       // hibernate least-recently-used tabs when system RAM is high

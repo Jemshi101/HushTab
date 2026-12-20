@@ -17,6 +17,18 @@ async function schedule() {
   }
 }
 
+// Browsers stop an idle extension after about 30 seconds and shut its process down.
+// Opening the popup then has to start a new process, which takes seconds on a busy
+// machine. Any extension API call resets the idle timer, so a cheap call every
+// 20 seconds keeps the process (and so the popup) ready. Off = the browser's default.
+let keepTimer = null;
+async function keepReady() {
+  const { keepReady: on } = await getSettings();
+  clearInterval(keepTimer);
+  keepTimer = on ? setInterval(() => chrome.runtime.getPlatformInfo(), 20000) : null;
+}
+keepReady();
+
 let ticking = false;
 async function tick() {
   if (ticking) return;
@@ -124,7 +136,7 @@ chrome.alarms.onAlarm.addListener(a => { if (a.name === ALARM) tick(); });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   switch (msg?.type) {
     case 'hushtab:restore': takeRestoreState(sender.tab).then(reply, () => reply(null)); return true;
-    case 'settings-changed': schedule().then(() => reply(true)); return true;
+    case 'settings-changed': Promise.all([schedule(), keepReady()]).then(() => reply(true)); return true;
     case 'tick-now': tick().then(() => reply(true)); return true;
     default: return false;
   }

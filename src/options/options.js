@@ -26,6 +26,7 @@ const SECTIONS = [
     { key: 'skipAudible', type: 'toggle', label: 'Keep tabs playing audio loaded' },
     { key: 'skipLocalhost', type: 'toggle', label: 'Keep local dev sites loaded', hint: 'localhost, 127.0.0.1, *.local and *.test' },
     { key: 'unsavedForms', type: 'seg', label: 'Tabs with unsaved input', hint: 'Text typed into a form that has not been submitted.', options: [['skip', 'Keep loaded'], ['save', 'Save draft & hibernate']] },
+    { key: 'keepReady', type: 'toggle', label: 'Open the popup instantly', hint: 'Keeps HushTab\'s small background process running. Without it the browser stops HushTab after 30 seconds idle, and the popup has to start it again, which can take seconds with many tabs open.' },
   ] },
   { id: 'smart', icon: 'spark', title: 'Smart hibernation', desc: 'Free memory before the browser or system slows down.', items: [
     { key: 'pressureEnabled', type: 'toggle', label: 'Hibernate when system memory is low', hint: 'Unloads the least recently used tabs first, a few per check.' },
@@ -64,7 +65,8 @@ const toast = (() => {
 async function set(patch, quiet) {
   const prev = S;
   S = await saveSettings(patch);
-  if ('checkIntervalMinutes' in patch && patch.checkIntervalMinutes !== prev.checkIntervalMinutes) chrome.runtime.sendMessage({ type: 'settings-changed' });
+  // settings the background script acts on right away
+  if (['checkIntervalMinutes', 'keepReady'].some(k => k in patch && patch[k] !== prev[k])) chrome.runtime.sendMessage({ type: 'settings-changed' });
   refreshDeps();
   if (!quiet) toast('Saved');
 }
