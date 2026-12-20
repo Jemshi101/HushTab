@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <title>HushTab</title>
+  <!-- first, so it isn't held up by the stylesheets; it paints once the page is parsed -->
+  <script src="snapshot.js"></script>
   <link rel="stylesheet" href="../lib/ui.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <div class="shell">
     <header>
-      <div class="brand"><img src="../../icons/icon32.png" alt="">HushTab</div>
+      <div class="brand"><img src="../../icons/icon32.png" alt="" loading="lazy">HushTab</div>
       <span id="status" class="status"><i></i><span>…</span></span>
     </header>
 
@@ -48,6 +50,5 @@
       </div>
     </section>
   </div>
-  <script src="snapshot.js"></script>
 </body>
 </html>

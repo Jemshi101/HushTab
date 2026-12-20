@@ -1,6 +1,6 @@
 {
   "name": "hushtab",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
   "description": "Tab hibernator and task manager for Chromium browsers",
   "type": "module",

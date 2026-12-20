@@ -155,15 +155,17 @@ $('opts').onclick = () => chrome.runtime.openOptionsPage();
 // apart from a slow popup.
 const ready = refresh().then(() => {
   const nav = performance.getEntriesByType('navigation')[0] || {};
-  const snap = window.__hushtabSnap || {};
+  const T = window.__hushtabT || { css: {} };
   const r = Math.round;
   try {
     localStorage.setItem('hushtab:popupTiming', JSON.stringify({
       at: Date.now(), shownMs: r(nav.loadEventEnd || 0), liveMs: r(performance.now()),
       steps: {
-        page: r(nav.responseEnd || 0),           // popup.html received
-        script: r(snap.at || 0),                  // snapshot.js started (after the stylesheets)
-        read: r(snap.readMs || 0),                // reading the saved numbers
+        page: r(nav.responseEnd || 0),            // popup.html received
+        script: r(T.script || 0),                  // snapshot.js received and started
+        uiCss: r(T.css['ui.css'] || 0),            // stylesheets loaded
+        popupCss: r(T.css['popup.css'] || 0),
+        read: r(T.read || 0),                      // reading the saved numbers
         parsed: r(nav.domContentLoadedEventEnd || 0),
       },
     }));

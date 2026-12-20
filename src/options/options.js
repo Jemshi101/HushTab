@@ -246,7 +246,7 @@ function popupSpeed() {
   try { t = JSON.parse(localStorage.getItem('hushtab:popupTiming')); } catch {}
   const text = t
     ? `Last opened ${new Date(t.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}: on screen after ${t.shownMs} ms, live data after ${t.liveMs} ms.`
-      + (t.steps ? ` Steps: page ${t.steps.page} ms, styles loaded and script started ${t.steps.script} ms, saved numbers read in ${t.steps.read} ms, page parsed ${t.steps.parsed} ms.` : '')
+      + (t.steps ? ` Steps: page ${t.steps.page} ms, script ${t.steps.script} ms, ui.css ${t.steps.uiCss} ms, popup.css ${t.steps.popupCss} ms, saved numbers read in ${t.steps.read} ms, page parsed ${t.steps.parsed} ms.` : '')
     : 'Open the popup once to measure it.';
   return el('div', { class: 'item' },
     el('div', { class: 'text' }, el('div', { class: 'label', text: 'Popup speed' }),

@@ -4,12 +4,18 @@
 // modules) is fetched only after the load event, when the popup is already on screen.
 addEventListener('load', () => import('./popup.js'), { once: true });
 
-(() => {
+// Timing for Settings → Popup speed: when this script started and when each
+// stylesheet finished loading (load events don't bubble, so listen in capture phase).
+const T = window.__hushtabT = { script: performance.now(), css: {}, read: 0 };
+document.addEventListener('load', e => {
+  if (e.target.tagName === 'LINK') T.css[e.target.getAttribute('href').split('/').pop()] = performance.now();
+}, true);
+
+document.addEventListener('DOMContentLoaded', () => {
   let s;
   const t0 = performance.now();
-  // timing for Settings → Popup speed: when this script ran and how long the read took
   try { s = JSON.parse(localStorage.getItem('hushtab:popup')); } catch { return; }
-  finally { window.__hushtabSnap = { at: t0, readMs: performance.now() - t0 }; }
+  finally { T.read = performance.now() - t0; }
   if (!s) return;
   const $ = id => document.getElementById(id);
   const txt = (id, v) => { if (v != null) $(id).textContent = v; };
@@ -38,4 +44,4 @@ addEventListener('load', () => import('./popup.js'), { once: true });
       li.append(img, t, v, z); ul.append(li);
     }
   }
-})();
+});
