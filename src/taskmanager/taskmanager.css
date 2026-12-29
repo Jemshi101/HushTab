@@ -15,18 +15,18 @@ body { display: flex; flex-direction: column; height: 100vh; }
 #selinfo { font-size: 12px; }
 
 main { flex: 1; overflow: auto; }
-table { width: 100%; border-collapse: collapse; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th { position: sticky; top: 0; z-index: 1; background: var(--bg); text-align: left; font-size: 11.5px; font-weight: 650; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; white-space: nowrap; }
 th.nosort { cursor: default; }
 th.sorted { color: var(--text); }
 th.sorted::after { content: " ↓"; } th.sorted.asc::after { content: " ↑"; }
-td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
 tbody tr:hover { background: var(--surface); }
 tr.sel { background: var(--accent-soft) !important; }
 .r { text-align: right; }
 .cb { width: 28px; padding-right: 0; }
 .cb input { accent-color: var(--accent); }
-td.tab { max-width: 0; width: 40%; overflow: hidden; }
+td.tab { overflow: hidden; }
 .tab .row1 { display: flex; gap: 8px; align-items: center; }
 .tab img { width: 16px; height: 16px; flex: none; }
 .tab .title { overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 550; }
@@ -42,6 +42,10 @@ tr.discarded img { filter: grayscale(1); opacity: .55; }
 .metric b { font-weight: 600; min-width: 56px; text-align: right; }
 td.act { text-align: right; }
 td.act button { margin-left: 4px; }
+/* Hibernate / Hibernating… / Wake share one width, so the row doesn't change as the label does */
+td.act button.main { width: 112px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.act button.main.wide { width: 150px; } /* sites: room for "Hibernating 2 of 3…" */
+td.act button.main.working::before { margin-right: 5px; }
 
 .log { list-style: none; margin: 0; padding: 8px 18px; }
 .log li { display: grid; grid-template-columns: 74px 22px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }

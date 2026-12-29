@@ -103,8 +103,10 @@ const metric = (text, cls, values) => el('span', { class: 'metric ' + cls }, val
 function headers(cols, key) {
   const [k, asc] = sort[key];
   return el('thead', {}, el('tr', {}, ...cols.map(c => {
-    if (!c.k) return el('th', { class: 'nosort ' + (c.cls || '') }, c.node || c.label || '');
-    return el('th', { class: [c.cls, k === c.k && 'sorted', k === c.k && asc && 'asc'].filter(Boolean).join(' '),
+    // fixed column widths (table-layout: fixed), so changing cell contents never shifts columns
+    const style = c.w ? `width:${c.w}px` : null;
+    if (!c.k) return el('th', { class: 'nosort ' + (c.cls || ''), style }, c.node || c.label || '');
+    return el('th', { class: [c.cls, k === c.k && 'sorted', k === c.k && asc && 'asc'].filter(Boolean).join(' '), style,
       onclick: () => { sort[key] = [c.k, k === c.k ? !asc : c.defAsc ?? false]; render(); } }, c.label);
   })));
 }
@@ -190,10 +192,10 @@ function renderTabs() {
   if (!list.length) return el('div', { class: 'empty-state', text: query() ? 'No tabs match the filter.' : 'No tabs.' });
   return el('table', {},
     headers([
-      { node: all, cls: 'cb' },
-      { k: 'title', label: 'Tab', defAsc: true }, { k: 'state', label: 'State', defAsc: true }, { k: 'idle', label: 'Idle', cls: 'r' },
-      { k: 'heap', label: 'JS memory', cls: 'r' }, { k: 'cpu', label: 'CPU (est.)', cls: 'r' }, { k: 'storage', label: 'Site storage', cls: 'r' },
-      { label: '' },
+      { node: all, cls: 'cb', w: 38 },
+      { k: 'title', label: 'Tab', defAsc: true }, { k: 'state', label: 'State', defAsc: true, w: 200 }, { k: 'idle', label: 'Idle', cls: 'r', w: 76 },
+      { k: 'heap', label: 'JS memory', cls: 'r', w: 146 }, { k: 'cpu', label: 'CPU (est.)', cls: 'r', w: 146 }, { k: 'storage', label: 'Site storage', cls: 'r', w: 104 },
+      { label: '', w: 196 },
     ], 'tabs'),
     el('tbody', {}, list.map(t => {
       const s = samples[t.id] || {};
@@ -221,10 +223,10 @@ function renderTabs() {
         el('td', { class: 'r num', text: mb(s.storageMB) }),
         el('td', { class: 'act' },
           t.discarded
-            ? el('button', { class: 'sm', text: 'Wake', onclick: () => act(() => chrome.tabs.reload(t.id)) })
+            ? el('button', { class: 'sm main', text: 'Wake', onclick: () => act(() => chrome.tabs.reload(t.id)) })
             : pending.has(t.id)
-              ? el('button', { class: 'sm working', text: 'Hibernating…', 'aria-busy': 'true' })
-              : el('button', { class: 'sm', text: 'Hibernate', disabled: t.active, title: t.active ? 'This is the active tab' : '', onclick: e => hibernateUI([t], e.currentTarget) }),
+              ? el('button', { class: 'sm main working', text: 'Hibernating…', 'aria-busy': 'true' })
+              : el('button', { class: 'sm main', text: 'Hibernate', disabled: t.active, title: t.active ? 'This is the active tab' : '', onclick: e => hibernateUI([t], e.currentTarget) }),
           el('button', { class: 'sm ghost danger', text: 'Close', onclick: () => act(() => chrome.tabs.remove(t.id)) })));
     })));
 }
@@ -247,8 +249,8 @@ function renderSites() {
   if (!list.length) return el('div', { class: 'empty-state', text: 'No sites.' });
   return el('table', {},
     headers([
-      { k: 'host', label: 'Site', defAsc: true }, { k: 'count', label: 'Tabs', cls: 'r' }, { k: 'heap', label: 'JS memory', cls: 'r' },
-      { k: 'cpu', label: 'Max CPU', cls: 'r' }, { k: 'storage', label: 'Site storage', cls: 'r' }, { label: 'Rules' }, { label: '' },
+      { k: 'host', label: 'Site', defAsc: true }, { k: 'count', label: 'Tabs', cls: 'r', w: 64 }, { k: 'heap', label: 'JS memory', cls: 'r', w: 100 },
+      { k: 'cpu', label: 'Max CPU', cls: 'r', w: 90 }, { k: 'storage', label: 'Site storage', cls: 'r', w: 100 }, { label: 'Rules', w: 150 }, { label: '', w: 392 },
     ], 'sites'),
     el('tbody', {}, list.map(e => {
       const real = e.host !== '(other)';
@@ -271,8 +273,8 @@ function renderSites() {
             onclick: () => act(() => never ? clearSiteRules(e.host) : setSiteRule(e.host, { action: 'never' })) }) : null,
           real ? el('button', { class: 'sm ghost', text: muted ? 'Unmute alerts' : 'Mute alerts', onclick: () => act(() => setMuted(e.host, !muted)) }) : null,
           e.tabs.some(t => pending.has(t.id))
-            ? el('button', { class: 'sm working', text: 'Hibernating…', 'aria-busy': 'true' })
-            : el('button', { class: 'sm', text: 'Hibernate all', disabled: !e.tabs.some(t => !t.discarded && !t.active), onclick: ev => hibernateUI(e.tabs, ev.currentTarget) })));
+            ? el('button', { class: 'sm main wide working', text: 'Hibernating…', 'aria-busy': 'true' })
+            : el('button', { class: 'sm main wide', text: 'Hibernate all', disabled: !e.tabs.some(t => !t.discarded && !t.active), onclick: ev => hibernateUI(e.tabs, ev.currentTarget) })));
     })));
 }
 
