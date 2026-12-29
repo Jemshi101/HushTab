@@ -1,7 +1,7 @@
 import { getSettings, hostOf, ruleFor, setSiteRule, clearSiteRules, setMuted, matchesHost } from '../lib/settings.js';
-import { sampleTabs, protection, idleMs, hibernateMany, hibernateEligible, systemStats, isOwnPage, updateBadge } from '../lib/engine.js';
+import { sampleTabs, protection, idleMs, hibernateTabs, hibernateEligible, systemStats, isOwnPage, updateBadge } from '../lib/engine.js';
 import { getStats, getLog } from '../lib/log.js';
-import { mb, pct, cpuText, duration, el } from '../lib/format.js';
+import { mb, pct, cpuText, duration, el, toast, working, hibernateSummary } from '../lib/format.js';
 
 const $ = id => document.getElementById(id);
 const REFRESH_MS = 3000, HISTORY = 40;
@@ -10,6 +10,8 @@ let timer = null, running = false;
 let settings, tabs = [], samples = {};
 const history = new Map();      // tabId -> { mem: [], cpu: [] }
 const selected = new Set();
+const pending = new Set();      // tabIds being hibernated: their rows show a spinner
+const notHibernated = new Map(); // tabId -> { why, until }: rows flag the failure for a while
 
 // ---------------------------------------------------------------- data
 
@@ -49,6 +51,14 @@ async function refresh() {
     await render();
     kpis();
   } finally { running = false; }
+}
+
+// Re-reads the tab list and redraws without measuring tabs, so the result of an action
+// shows at once (a full refresh measures every tab and can take a while).
+async function quickRefresh() {
+  tabs = (await chrome.tabs.query({})).filter(t => !isOwnPage(t));
+  await render();
+  kpis();
 }
 
 async function kpis() {
@@ -108,12 +118,38 @@ const sorter = (key, value) => (a, b) => {
 const query = () => $('filter').value.trim().toLowerCase();
 const matches = t => { const q = query(); return !q || (t.title || '').toLowerCase().includes(q) || (t.url || '').toLowerCase().includes(q); };
 
-async function act(fn) { await fn(); await refresh(); }
+async function act(fn) { await fn(); await quickRefresh(); refresh(); }
 async function focus(t) {
   await chrome.tabs.update(t.id, { active: true });
   await chrome.windows.update(t.windowId, { focused: true });
 }
-const hibernateTabs = list => hibernateMany(list.filter(t => !t.discarded && !t.active).map(t => [t, 'manual']), settings, { respectForms: false });
+
+const progress = set => (i, n) => { if (n > 1 && i < n) set(`Hibernating ${i + 1} of ${n}…`); };
+
+// Hibernates `list` with a spinner on `btn` and on each tab's row, then reports what
+// happened in a message and flags rows that could not be hibernated.
+async function hibernateUI(list, btn, run) {
+  list = list.filter(t => !t.discarded); // already hibernated tabs in a selection aren't news
+  if (!list.length && !run) { toast('These tabs are already hibernated'); return; }
+  list.forEach(t => pending.add(t.id));
+  render();
+  let res;
+  try {
+    res = await working(btn, 'Hibernating…', set => run
+      ? run(progress(set))
+      : hibernateTabs(list.map(t => [t, 'manual']), settings, { respectForms: false, onProgress: progress(set) }));
+  } catch (e) {
+    res = { done: [], failed: list.map(tab => ({ tab, code: 'error', why: 'something went wrong (' + (e?.message || e) + ')' })) };
+  } finally {
+    list.forEach(t => pending.delete(t.id));
+  }
+  const until = Date.now() + 10000;
+  for (const f of res.failed) notHibernated.set(f.tab.id, { why: f.why, until });
+  const { text, kind } = hibernateSummary(res);
+  toast(text, kind);
+  await quickRefresh();
+  refresh();
+}
 
 // ---------------------------------------------------------------- views
 
@@ -123,6 +159,14 @@ function stateOf(t) {
   const why = protection(t, settings);
   if (why) return ['Protected', 'accent', why];
   return ['Idle', ''];
+}
+
+// A "Not hibernated" chip for a few seconds after hibernating a tab failed; hover for why.
+function failNote(t) {
+  const f = notHibernated.get(t.id);
+  if (!f) return null;
+  if (Date.now() > f.until || t.discarded) { notHibernated.delete(t.id); return null; }
+  return el('span', { class: 'chip bad', text: 'Not hibernated', title: 'Could not hibernate: ' + f.why });
 }
 
 function renderTabs() {
@@ -169,7 +213,8 @@ function renderTabs() {
             t.pinned ? el('span', { class: 'chip', text: 'pinned' }) : null,
             t.audible ? el('span', { class: 'chip', text: 'audio' }) : null,
             s.dirty ? el('span', { class: 'chip', text: 'unsaved input' }) : null)),
-        el('td', { title: why || '' }, el('span', { class: 'chip ' + tone, text: state })),
+        el('td', { title: why || '' }, el('span', { class: 'chip ' + tone, text: state }),
+          failNote(t)),
         el('td', { class: 'r num', text: t.active ? '—' : duration(idleMs(t)) }),
         el('td', { class: 'r' }, metric(mb(s.heapMB), memLevel(s.heapMB), h?.mem)),
         el('td', { class: 'r', title: s.cpuMode === 'sample' ? 'Background tab: quick sample of how busy the page is right now' : '' }, metric(cpuText(s), cpuLevel(s.cpu), h?.cpu)),
@@ -177,7 +222,9 @@ function renderTabs() {
         el('td', { class: 'act' },
           t.discarded
             ? el('button', { class: 'sm', text: 'Wake', onclick: () => act(() => chrome.tabs.reload(t.id)) })
-            : el('button', { class: 'sm', text: 'Hibernate', disabled: t.active, title: t.active ? 'This is the active tab' : '', onclick: () => act(() => hibernateTabs([t])) }),
+            : pending.has(t.id)
+              ? el('button', { class: 'sm working', text: 'Hibernating…', 'aria-busy': 'true' })
+              : el('button', { class: 'sm', text: 'Hibernate', disabled: t.active, title: t.active ? 'This is the active tab' : '', onclick: e => hibernateUI([t], e.currentTarget) }),
           el('button', { class: 'sm ghost danger', text: 'Close', onclick: () => act(() => chrome.tabs.remove(t.id)) })));
     })));
 }
@@ -223,7 +270,9 @@ function renderSites() {
           real ? el('button', { class: 'sm ghost', text: never ? 'Allow hibernating' : 'Never hibernate',
             onclick: () => act(() => never ? clearSiteRules(e.host) : setSiteRule(e.host, { action: 'never' })) }) : null,
           real ? el('button', { class: 'sm ghost', text: muted ? 'Unmute alerts' : 'Mute alerts', onclick: () => act(() => setMuted(e.host, !muted)) }) : null,
-          el('button', { class: 'sm', text: 'Hibernate all', disabled: !e.tabs.some(t => !t.discarded && !t.active), onclick: () => act(() => hibernateTabs(e.tabs)) })));
+          e.tabs.some(t => pending.has(t.id))
+            ? el('button', { class: 'sm working', text: 'Hibernating…', 'aria-busy': 'true' })
+            : el('button', { class: 'sm', text: 'Hibernate all', disabled: !e.tabs.some(t => !t.discarded && !t.active), onclick: ev => hibernateUI(e.tabs, ev.currentTarget) })));
     })));
 }
 
@@ -261,14 +310,18 @@ async function render() {
 
 $('views').addEventListener('click', e => { const v = e.target.dataset?.view; if (v) { view = v; render(); } });
 $('filter').addEventListener('input', () => render());
-$('selHib').addEventListener('click', () => act(() => hibernateTabs(tabs.filter(t => selected.has(t.id)))));
+$('selHib').addEventListener('click', e => hibernateUI(tabs.filter(t => selected.has(t.id)), e.currentTarget));
 $('selClose').addEventListener('click', () => act(async () => {
   const ids = [...selected];
   if (ids.length > 3 && !confirm(`Close ${ids.length} tabs?`)) return;
   await chrome.tabs.remove(ids); selected.clear();
 }));
 $('dupes').addEventListener('click', () => act(() => chrome.tabs.remove(duplicates().map(t => t.id))));
-$('hibAll').addEventListener('click', () => act(async () => hibernateEligible(await getSettings(), { force: true })));
+$('hibAll').addEventListener('click', async e => {
+  const btn = e.currentTarget; // currentTarget is cleared once the event has been handled
+  const s = await getSettings();
+  hibernateUI(tabs.filter(t => !protection(t, s)), btn, onProgress => hibernateEligible(s, { force: true, onProgress }));
+});
 
 function start() { if (!timer) { refresh(); timer = setInterval(refresh, REFRESH_MS); } }
 function stop() { clearInterval(timer); timer = null; }

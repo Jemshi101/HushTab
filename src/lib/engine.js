@@ -20,9 +20,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const withState = fn => navigator.locks.request('hushtab-state', fn);
 const sansHash = url => (url || '').split('#')[0];
 
-async function inject(tabId, func, args = []) {
+// A frozen or very busy page may never answer, so give up after `timeout` ms.
+async function inject(tabId, func, args = [], timeout = 0) {
   try {
-    const [r] = await chrome.scripting.executeScript({ target: { tabId }, func, args });
+    const run = chrome.scripting.executeScript({ target: { tabId }, func, args });
+    const [r] = await (timeout ? Promise.race([run, sleep(timeout).then(() => [])]) : run);
     return r ? r.result : null;
   } catch { return null; }
 }
@@ -111,18 +113,31 @@ export function planHibernation(tabs, s, memUsedPct) {
 
 // ---------------------------------------------------------------- hibernation
 
+// Why a tab could not be hibernated, in words for the user.
+export const WHY = {
+  hibernated: 'it is already hibernated',
+  active: 'it is the tab you are viewing',
+  unsaved: 'it has unsaved input',
+  closed: 'the tab was closed',
+  refused: 'the browser would not unload it',
+  alone: 'it is the only tab in its window',
+};
+
+// Returns { id, heapMB, state } when hibernated, or { code } (a WHY key) when not.
 async function hibernateOne(tab, s, heapMB, respectForms) {
-  if (tab.discarded || tab.active) return null;
+  if (tab.discarded) return { code: 'hibernated' };
+  if (tab.active) return { code: 'active' };
   let state = null, marked = false;
   if (canProbe(tab)) {
+    // a page that doesn't answer within 1.5 s is hibernated without saving its state
     const c = await inject(tab.id, capture, [{
       wantState: s.restoreState,
       mark: s.markTitles,
       skipDirty: respectForms && s.unsavedForms === 'skip',
-    }]);
+    }], 1500);
     if (c) {
       if (c.heap != null) heapMB = c.heap / MB;
-      if (c.dirty && respectForms && s.unsavedForms === 'skip') return null;
+      if (c.dirty && respectForms && s.unsavedForms === 'skip') return { code: 'unsaved' };
       state = c.state;
       marked = c.marked;
     }
@@ -136,27 +151,35 @@ async function hibernateOne(tab, s, heapMB, respectForms) {
       await sleep(30);
     }
   }
+  let code = 'refused';
   try {
     const d = await chrome.tabs.discard(tab.id);
     if (d) return { id: d.id, heapMB, state };
-  } catch { /* fall through */ }
-  if (marked) await inject(tab.id, unmark);
-  return null;
+  } catch (e) {
+    if (/no tab/i.test(e?.message || '')) code = 'closed';
+  }
+  if (marked) await inject(tab.id, unmark, [], 1500);
+  return { code };
 }
 
 /**
  * Hibernates tabs one by one, then saves state, stats and the activity log in one go.
- * `entries` is an array of [tab, reason]. Returns the log events of tabs hibernated.
+ * `entries` is an array of [tab, reason]. `onProgress(doneCount, total)` is called
+ * before each tab. Returns { done: log events, failed: [{ tab, code, why }] }.
  */
-export async function hibernateMany(entries, s, { respectForms = true } = {}) {
-  if (!entries.length) return [];
+export async function hibernateTabs(entries, s, { respectForms = true, onProgress } = {}) {
+  const failed = [];
+  if (!entries.length) return { done: [], failed };
   const samples = await lastSamples();
   const done = [];
-  for (const [tab, reason] of entries) {
+  for (const [i, [tab, reason]] of entries.entries()) {
+    onProgress?.(i, entries.length);
     const r = await hibernateOne(tab, s, samples[tab.id]?.heapMB ?? null, respectForms);
-    if (r) done.push({ r, tab, reason });
+    if (r.code) failed.push({ tab, code: r.code, why: WHY[r.code] });
+    else done.push({ r, tab, reason });
   }
-  if (!done.length) return [];
+  onProgress?.(entries.length, entries.length);
+  if (!done.length) return { done: [], failed };
   const events = done.map(({ r, tab, reason }) => ({ t: Date.now(), kind: 'hibernate', reason, title: tab.title, host: hostOf(tab.url), heapMB: r.heapMB }));
   await withState(async () => {
     const { hibernated = {}, restore = {} } = await chrome.storage.session.get(['hibernated', 'restore']);
@@ -168,24 +191,29 @@ export async function hibernateMany(entries, s, { respectForms = true } = {}) {
     if (done.some(d => d.r.state)) await syncRestoreScript(restore);
   });
   await record(events);
-  return events;
+  return { done: events, failed };
 }
 
-export async function hibernateEligible(s, { force = false, reason = 'manual' } = {}) {
+// Same as hibernateTabs, returning only the log events of tabs hibernated.
+export const hibernateMany = (entries, s, opts) => hibernateTabs(entries, s, opts).then(r => r.done);
+
+// Hibernates every background tab that may be hibernated. Returns hibernateTabs' result.
+export async function hibernateEligible(s, { force = false, reason = 'manual', onProgress } = {}) {
   const tabs = await chrome.tabs.query({});
   const list = tabs.filter(t => !protection(t, s) && (force || idleMs(t) >= idleLimitMs(t, s)));
-  return (await hibernateMany(list.map(t => [t, force ? reason : 'idle']), s)).length;
+  return hibernateTabs(list.map(t => [t, force ? reason : 'idle']), s, { onProgress });
 }
 
 // Hibernate the tab the user is looking at: switch to the most recent other tab first.
+// Returns hibernateTabs' result.
 export async function hibernateActive(tab, s) {
   const others = (await chrome.tabs.query({ windowId: tab.windowId }))
     .filter(t => t.id !== tab.id)
     .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
-  if (!others.length) return false;
+  if (!others.length) return { done: [], failed: [{ tab, code: 'alone', why: WHY.alone }] };
   const next = others.find(t => !t.discarded) || others[0];
   await chrome.tabs.update(next.id, { active: true });
-  return (await hibernateMany([[{ ...tab, active: false }, 'manual']], s, { respectForms: false })).length > 0;
+  return hibernateTabs([[{ ...tab, active: false }, 'manual']], s, { respectForms: false });
 }
 
 // ---------------------------------------------------------------- restore

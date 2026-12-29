@@ -1,6 +1,6 @@
 import { getSettings, hostOf, matchesHost, ruleFor } from './lib/settings.js';
 import {
-  sampleTabs, planHibernation, hibernateMany, hibernateEligible, memoryUsedPct, protection,
+  sampleTabs, planHibernation, hibernateMany, hibernateTabs, hibernateEligible, memoryUsedPct, protection,
   takeRestoreState, pruneRestore, updateBadge, openTaskManager, isOwnPage,
 } from './lib/engine.js';
 import { record } from './lib/log.js';
@@ -155,7 +155,10 @@ chrome.notifications.onButtonClicked.addListener(async (id, button) => {
   if (!tab) return;
   if (button === 0) {
     if (tab.active) info('Switch to another tab first: the tab you are viewing can\'t be hibernated.');
-    else if (!(await hibernateMany([[tab, 'alert']], s, { respectForms: false })).length) info('Could not hibernate this tab.');
+    else {
+      const { failed } = await hibernateTabs([[tab, 'alert']], s, { respectForms: false });
+      if (failed.length) info(`Could not hibernate “${tab.title || tab.url}”: ${failed[0].why}.`);
+    }
   } else {
     const { snoozed = {} } = await chrome.storage.session.get('snoozed');
     snoozed[tab.id] = Date.now() + 3600000;

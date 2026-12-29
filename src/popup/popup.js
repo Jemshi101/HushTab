@@ -1,7 +1,7 @@
 import { getSettings, saveSettings, hostOf, ruleFor, setSiteRule, clearSiteRules } from '../lib/settings.js';
-import { hibernateEligible, hibernateActive, hibernateMany, lastSamples, systemStats, openTaskManager, updateBadge, protection, isOwnPage } from '../lib/engine.js';
+import { hibernateEligible, hibernateActive, hibernateTabs, lastSamples, systemStats, openTaskManager, updateBadge, protection, isOwnPage } from '../lib/engine.js';
 import { getStats } from '../lib/log.js';
-import { mb, pct, el, minutesLabel } from '../lib/format.js';
+import { mb, pct, el, minutesLabel, toast, working, hibernateSummary } from '../lib/format.js';
 
 // Loading order, fastest first, so the popup never waits on the slow parts:
 //   0. snapshot.js has already painted the last known numbers and loaded this module
@@ -95,7 +95,7 @@ async function renderTabs() {
   $('top').replaceChildren(...(top.length ? top.map(r => {
     const { t } = r;
     const z = el('button', { class: 'z', text: '💤', title: t.active ? 'This is the tab you are viewing' : 'Hibernate this tab', disabled: t.active,
-      onclick: async e => { e.stopPropagation(); await hibernateMany([[t, 'manual']], settings, { respectForms: false }); refresh(); } });
+      onclick: e => { e.stopPropagation(); hibernate(e.currentTarget, '', () => hibernateTabs([[t, 'manual']], settings, { respectForms: false })); } });
     return el('li', { class: 'row', title: t.url, onclick: async () => { await chrome.tabs.update(t.id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); window.close(); } },
       el('img', { loading: 'lazy', alt: '', src: t.favIconUrl || '../../icons/icon16.png' }), // lazy before src
       el('span', { class: 't' }, el('span', { class: 'name', text: t.title || t.url }),
@@ -138,8 +138,22 @@ async function busy(btn, fn) {
   try { await fn(); } finally { btn.disabled = false; await refresh(); }
 }
 
-$('hibAll').onclick = e => busy(e.currentTarget, () => hibernateEligible(settings, { force: true }));
-$('hibThis').onclick = e => busy(e.currentTarget, () => hibernateActive(current, settings));
+// Runs a hibernation with a spinner on the button, then says what happened.
+async function hibernate(btn, label, fn) {
+  try {
+    const res = await working(btn, label, fn);
+    const { text, kind } = hibernateSummary(res);
+    toast(text, kind);
+  } catch (e) {
+    toast('Hibernation failed: ' + (e?.message || e), 'err');
+  }
+  await refresh();
+}
+
+const progress = set => (i, n) => { if (n > 1 && i < n) set(`Hibernating ${i + 1} of ${n}…`); };
+$('hibAll').onclick = e => hibernate(e.currentTarget, 'Hibernating…',
+  set => hibernateEligible(settings, { force: true, onProgress: progress(set) }));
+$('hibThis').onclick = e => hibernate(e.currentTarget, null, () => hibernateActive(current, settings));
 $('rule').onclick = e => busy(e.currentTarget, () => {
   const h = hostOf(current.url);
   const r = ruleFor(current.url, settings.siteRules);
